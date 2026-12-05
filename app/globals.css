@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: #f8f7f4; color: #1c1b19; font-family: Arial, Helvetica, sans-serif; }
+button, input { font: inherit; }
+::selection { background: #9f2525; color: white; }
+.goog-te-banner-frame.skiptranslate { display: none !important; }
+body { top: 0 !important; }
+#google_translate_element { min-height: 34px; }
+#google_translate_element select { max-width: 190px; border: 1px solid #d6d0c8; border-radius: 999px; padding: 7px 12px; background: white; color: #292524; font-size: 12px; }
+.goog-logo-link, .goog-te-gadget span { display: none !important; }
+.goog-te-gadget { color: transparent !important; font-size: 0 !important; }
