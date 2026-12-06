@@ -1,12 +1,9 @@
-
 "use client";
 
 import { useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 
 export default function WriterRegisterPage() {
-  const supabase = createClient();
-
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -22,6 +19,8 @@ export default function WriterRegisterPage() {
     setError("");
 
     try {
+      const supabase = createClient();
+
       const { error: signupError } = await supabase.auth.signUp({
         email: email.trim(),
         password,
@@ -67,9 +66,7 @@ export default function WriterRegisterPage() {
             THE NEWSROOM
           </p>
 
-          <h1 className="mt-3 text-3xl font-bold">
-            Become a Writer
-          </h1>
+          <h1 className="mt-3 text-3xl font-bold">Become a Writer</h1>
 
           <p className="mt-3 text-sm leading-6 text-gray-600">
             Join THE DAILY EDIT and share your stories, ideas and knowledge
