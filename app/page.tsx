@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -274,13 +275,34 @@ export default function Home() {
   const secondaryStories = visibleStories.slice(1, 4);
   const remainingStories = visibleStories.slice(4);
 
+  // AUTO SCROLL TO NEWS RESULTS
+  const scrollToStories = useCallback(() => {
+    window.requestAnimationFrame(() => {
+      const section = document.getElementById("top-stories");
+      const stickyBar = document.getElementById("latest");
+
+      if (!section) return;
+
+      const stickyHeight =
+        stickyBar?.getBoundingClientRect().height ?? 0;
+
+      const sectionTop =
+        window.scrollY +
+        section.getBoundingClientRect().top -
+        stickyHeight -
+        16;
+
+      window.scrollTo({
+        top: Math.max(0, sectionTop),
+        behavior: "smooth",
+      });
+    });
+  }, []);
+
+  // SEARCH SUBMIT AUTO SCROLL
   const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
-    document.getElementById("top-stories")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    });
+    scrollToStories();
   };
 
   const pageTheme = dark
@@ -384,7 +406,10 @@ export default function Home() {
               <button
                 type="button"
                 key={item}
-                onClick={() => setCategory(item)}
+                onClick={() => {
+                  setCategory(item);
+                  scrollToStories();
+                }}
                 className={`border px-4 py-2 text-[9px] font-bold tracking-[0.12em] transition ${
                   category === item
                     ? "border-[#92292d] bg-[#92292d] text-white"
