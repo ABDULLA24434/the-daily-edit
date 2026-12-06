@@ -1,7 +1,12 @@
-
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 
 type Story = {
   id: string;
@@ -14,7 +19,14 @@ type Story = {
   image?: string;
 };
 
-const categories = ["All", "India", "World", "Technology", "Business", "Science"];
+const categories = [
+  "All",
+  "India",
+  "World",
+  "Technology",
+  "Business",
+  "Science",
+];
 
 declare global {
   interface Window {
@@ -32,16 +44,32 @@ declare global {
 
 function LanguageTranslator() {
   useEffect(() => {
-    if (document.getElementById("google-translate-script")) return;
-
     window.googleTranslateElementInit = () => {
-      if (window.google?.translate?.TranslateElement) {
-        new window.google.translate.TranslateElement(
-          { pageLanguage: "en", autoDisplay: false, layout: 0 },
-          "google_translate_element"
-        );
+      if (
+        window.google?.translate?.TranslateElement &&
+        document.getElementById("google_translate_element")
+      ) {
+        const element = document.getElementById("google_translate_element");
+
+        if (element && element.childElementCount === 0) {
+          new window.google.translate.TranslateElement(
+            {
+              pageLanguage: "en",
+              autoDisplay: false,
+              layout: 0,
+            },
+            "google_translate_element"
+          );
+        }
       }
     };
+
+    if (document.getElementById("google-translate-script")) {
+      if (window.google?.translate?.TranslateElement) {
+        window.googleTranslateElementInit();
+      }
+      return;
+    }
 
     const script = document.createElement("script");
     script.id = "google-translate-script";
@@ -56,8 +84,12 @@ function LanguageTranslator() {
 
 function formatDate(value: string) {
   if (!value) return "Recently published";
+
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Recently published";
+
+  if (Number.isNaN(date.getTime())) {
+    return "Recently published";
+  }
 
   return new Intl.DateTimeFormat("en-IN", {
     day: "numeric",
@@ -75,11 +107,15 @@ function NewsImage({
 }) {
   const [failed, setFailed] = useState(false);
 
+  const imageSize = featured
+    ? "aspect-[16/10] md:aspect-[5/4]"
+    : "aspect-[16/10]";
+
   return (
     <div
-      className={`group relative overflow-hidden bg-[#e8e2d8] ${
-        featured ? "aspect-[16/10] md:aspect-[5/4]" : "aspect-[16/10]"
-      }`}
+      className={
+        "group relative overflow-hidden bg-[#e8e2d8] " + imageSize
+      }
     >
       <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#eee8dc] to-[#d7cabb]">
         <div className="text-center">
@@ -94,6 +130,7 @@ function NewsImage({
                     ? "B"
                     : "S"}
           </span>
+
           <p className="mt-2 text-[9px] font-bold tracking-[0.3em] text-[#74675c]">
             THE DAILY EDIT
           </p>
@@ -132,20 +169,31 @@ export default function Home() {
     setError("");
 
     try {
-      const response = await fetch("/api/news", { cache: "no-store" });
-      if (!response.ok) throw new Error("News service unavailable");
+      const response = await fetch("/api/news", {
+        cache: "no-store",
+      });
 
-      const data: { stories?: Story[]; updatedAt?: string } =
-        await response.json();
+      if (!response.ok) {
+        throw new Error("News service unavailable");
+      }
+
+      const data: {
+        stories?: Story[];
+        updatedAt?: string;
+      } = await response.json();
 
       setStories(data.stories ?? []);
       setUpdatedAt(data.updatedAt ?? "");
 
       if (!data.stories?.length) {
-        setError("News sources did not return stories. Please try again shortly.");
+        setError(
+          "News sources did not return stories. Please try again shortly."
+        );
       }
     } catch {
-      setError("Unable to load live news. Please check your connection and try again.");
+      setError(
+        "Unable to load live news. Please check your connection and try again."
+      );
     } finally {
       setLoading(false);
     }
@@ -155,7 +203,18 @@ export default function Home() {
     void loadNews();
 
     try {
-      setSaved(JSON.parse(localStorage.getItem("tde-saved") ?? "[]") as string[]);
+      const savedItems = JSON.parse(
+        localStorage.getItem("tde-saved") ?? "[]"
+      );
+
+      if (Array.isArray(savedItems)) {
+        setSaved(
+          savedItems.filter(
+            (item): item is string => typeof item === "string"
+          )
+        );
+      }
+
       setDark(localStorage.getItem("tde-theme") === "dark");
     } catch {
       // Browser storage unavailable.
@@ -199,10 +258,10 @@ export default function Home() {
           category === "All" ||
           story.category.toLowerCase() === category.toLowerCase();
 
-        const matchesQuery =
-          `${story.title} ${story.description} ${story.source}`
-            .toLowerCase()
-            .includes(query.toLowerCase());
+        const searchText =
+          `${story.title} ${story.description} ${story.source}`.toLowerCase();
+
+        const matchesQuery = searchText.includes(query.trim().toLowerCase());
 
         const matchesSaved = !showSaved || saved.includes(story.id);
 
@@ -215,12 +274,22 @@ export default function Home() {
   const secondaryStories = visibleStories.slice(1, 4);
   const remainingStories = visibleStories.slice(4);
 
+  const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    document.getElementById("top-stories")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
+
   const pageTheme = dark
     ? "bg-[#171715] text-[#eee9df]"
     : "bg-[#f6f3ed] text-[#211f1b]";
 
   const muted = dark ? "text-stone-400" : "text-stone-500";
   const line = dark ? "border-white/15" : "border-black/15";
+
   const card = dark
     ? "border-white/10 bg-[#22211e]"
     : "border-[#ded8cd] bg-white";
@@ -239,7 +308,7 @@ export default function Home() {
         INDEPENDENT READING · GLOBAL PERSPECTIVES · INFORMED MINDS
       </div>
 
-      {/* NEW TOP CONTROL BAR */}
+      {/* TOP CONTROL BAR */}
       <section
         id="latest"
         className={`sticky top-0 z-40 border-b shadow-sm ${line} ${
@@ -253,11 +322,13 @@ export default function Home() {
               <span className="mr-1 text-[9px] font-black tracking-[0.15em] text-[#9b292e]">
                 LANGUAGE
               </span>
+
               <LanguageTranslator />
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <button
+                type="button"
                 onClick={toggleTheme}
                 className={`border px-3 py-2.5 text-[9px] font-bold tracking-wide transition hover:border-[#9b292e] ${line}`}
               >
@@ -265,6 +336,7 @@ export default function Home() {
               </button>
 
               <button
+                type="button"
                 onClick={() => setShowSaved((value) => !value)}
                 className={`border px-3 py-2.5 text-[9px] font-bold tracking-wide transition ${
                   showSaved
@@ -276,6 +348,7 @@ export default function Home() {
               </button>
 
               <button
+                type="button"
                 onClick={() => void loadNews()}
                 disabled={loading}
                 className="bg-[#92292d] px-4 py-2.5 text-[9px] font-bold tracking-wide text-white transition hover:bg-[#711c20] disabled:opacity-60"
@@ -285,9 +358,11 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Search bar */}
-          <div className="mt-3">
+          {/* SEARCH BAR */}
+          <form className="mt-3" onSubmit={handleSearchSubmit}>
             <input
+              type="search"
+              aria-label="Search news, topics and headlines"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="⌕  Search news, topics and headlines..."
@@ -297,9 +372,9 @@ export default function Home() {
                   : "border-[#ded8cd] bg-white text-stone-900"
               }`}
             />
-          </div>
+          </form>
 
-          {/* Category navigation */}
+          {/* CATEGORY NAVIGATION */}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="mr-1 text-[9px] font-black tracking-[0.15em] text-[#9b292e]">
               EXPLORE
@@ -307,6 +382,7 @@ export default function Home() {
 
             {categories.map((item) => (
               <button
+                type="button"
                 key={item}
                 onClick={() => setCategory(item)}
                 className={`border px-4 py-2 text-[9px] font-bold tracking-[0.12em] transition ${
@@ -324,11 +400,15 @@ export default function Home() {
 
       {/* MASTHEAD */}
       <header className="mx-auto max-w-[1440px] px-5 md:px-10">
-        <div className={`flex flex-col items-center justify-between gap-4 border-b py-4 text-[10px] md:flex-row ${line}`}>
+        <div
+          className={`flex flex-col items-center justify-between gap-4 border-b py-4 text-[10px] md:flex-row ${line}`}
+        >
           <span className={muted}>{today}</span>
+
           <span className="font-bold tracking-[0.24em] text-[#92292d]">
             THE WORLD, IN FOCUS
           </span>
+
           <span className={muted}>A DAILY JOURNAL OF IDEAS</span>
         </div>
 
@@ -346,7 +426,10 @@ export default function Home() {
               <h1 className="font-serif text-[36px] font-black leading-none tracking-[-0.065em] sm:text-5xl md:text-6xl">
                 THE DAILY EDIT<span className="text-[#9b292e]">.</span>
               </h1>
-              <p className={`mt-2 text-[8px] font-semibold tracking-[0.38em] md:text-[10px] ${muted}`}>
+
+              <p
+                className={`mt-2 text-[8px] font-semibold tracking-[0.38em] md:text-[10px] ${muted}`}
+              >
                 NEWS · IDEAS · KNOWLEDGE
               </p>
             </div>
@@ -358,11 +441,24 @@ export default function Home() {
         </div>
 
         {/* NAVIGATION */}
-        <nav className={`flex flex-wrap items-center justify-center gap-x-7 gap-y-3 border-y py-4 text-[10px] font-bold tracking-[0.17em] md:gap-x-10 ${line}`}>
-          <a href="#latest" className="transition hover:text-[#9b292e]">LATEST</a>
-          <a href="#top-stories" className="transition hover:text-[#9b292e]">TOP STORIES</a>
-          <a href="#about" className="transition hover:text-[#9b292e]">ABOUT</a>
-          <a href="#sources" className="transition hover:text-[#9b292e]">SOURCES</a>
+        <nav
+          className={`flex flex-wrap items-center justify-center gap-x-7 gap-y-3 border-y py-4 text-[10px] font-bold tracking-[0.17em] md:gap-x-10 ${line}`}
+        >
+          <a href="#latest" className="transition hover:text-[#9b292e]">
+            LATEST
+          </a>
+
+          <a href="#top-stories" className="transition hover:text-[#9b292e]">
+            TOP STORIES
+          </a>
+
+          <a href="#about" className="transition hover:text-[#9b292e]">
+            ABOUT
+          </a>
+
+          <a href="#sources" className="transition hover:text-[#9b292e]">
+            SOURCES
+          </a>
         </nav>
 
         {/* NEWSROOM BAR */}
@@ -371,12 +467,16 @@ export default function Home() {
             <span className="bg-[#92292d] px-3 py-2 text-[9px] font-black tracking-[0.16em] text-white">
               THE NEWSROOM
             </span>
+
             <span className={`text-xs ${muted}`}>
               Independent journalism. Informed perspectives.
             </span>
           </div>
+
           <span className={`text-[10px] ${muted}`}>
-            {updatedAt ? `Updated ${formatDate(updatedAt)}` : "Live news edition"}
+            {updatedAt
+              ? `Updated ${formatDate(updatedAt)}`
+              : "Live news edition"}
           </span>
         </div>
       </header>
@@ -412,7 +512,11 @@ export default function Home() {
             </a>
           </div>
 
-          <div className={`relative overflow-hidden border p-8 md:p-12 ${line} ${dark ? "bg-[#22211e]" : "bg-[#ece6dc]"}`}>
+          <div
+            className={`relative overflow-hidden border p-8 md:p-12 ${line} ${
+              dark ? "bg-[#22211e]" : "bg-[#ece6dc]"
+            }`}
+          >
             <div className="absolute -right-10 -top-12 h-48 w-48 rounded-full border border-[#9b292e]/20" />
             <div className="absolute -bottom-20 -left-12 h-56 w-56 rounded-full border border-[#9b292e]/20" />
 
@@ -424,13 +528,19 @@ export default function Home() {
                 height="92"
                 className="mx-auto h-20 w-20"
               />
+
               <p className="mt-6 font-serif text-3xl font-bold">
                 Knowledge is power.
               </p>
-              <p className={`mt-3 text-[9px] font-semibold tracking-[0.28em] ${muted}`}>
+
+              <p
+                className={`mt-3 text-[9px] font-semibold tracking-[0.28em] ${muted}`}
+              >
                 YOUR DAILY READING ROOM
               </p>
+
               <div className="mx-auto mt-6 h-px w-16 bg-[#9b292e]" />
+
               <p className={`mt-5 font-serif text-sm italic ${muted}`}>
                 Stay curious. Stay informed.
               </p>
@@ -442,18 +552,25 @@ export default function Home() {
       {/* NEWS CONTENT */}
       <section
         id="top-stories"
-        className="mx-auto max-w-[1440px] px-5 py-12 md:px-10 md:py-16"
+        className="mx-auto max-w-[1440px] scroll-mt-48 px-5 py-12 md:px-10 md:py-16"
       >
         <div className="mb-8 flex items-center gap-4">
           <div>
             <p className="text-[9px] font-black tracking-[0.3em] text-[#9b292e]">
               THE DAILY BRIEFING
             </p>
+
             <h2 className="mt-2 font-serif text-4xl font-bold tracking-tight md:text-5xl">
               Latest stories<span className="text-[#9b292e]">.</span>
             </h2>
           </div>
-          <div className={`h-px flex-1 ${dark ? "bg-white/20" : "bg-black/20"}`} />
+
+          <div
+            className={`h-px flex-1 ${
+              dark ? "bg-white/20" : "bg-black/20"
+            }`}
+          />
+
           <span className={`text-[9px] ${muted}`}>
             {visibleStories.length} STORIES
           </span>
@@ -461,15 +578,25 @@ export default function Home() {
 
         {loading && (
           <div className={`border p-12 text-center text-sm ${line}`}>
-            <p className="font-serif text-2xl">Gathering the latest edition...</p>
-            <p className={`mt-3 ${muted}`}>Loading stories from news sources.</p>
+            <p className="font-serif text-2xl">
+              Gathering the latest edition...
+            </p>
+
+            <p className={`mt-3 ${muted}`}>
+              Loading stories from news sources.
+            </p>
           </div>
         )}
 
         {!loading && error && (
           <div className="border border-amber-600/40 bg-amber-50 p-6 text-sm text-amber-950">
             {error}
-            <button onClick={() => void loadNews()} className="ml-2 font-bold underline">
+
+            <button
+              type="button"
+              onClick={() => void loadNews()}
+              className="ml-2 font-bold underline"
+            >
               Try again
             </button>
           </div>
@@ -478,6 +605,7 @@ export default function Home() {
         {!loading && !error && visibleStories.length === 0 && (
           <div className={`border p-12 text-center ${line}`}>
             <p className="font-serif text-2xl">No stories found.</p>
+
             <p className={`mt-3 text-sm ${muted}`}>
               Try another keyword, category or saved stories filter.
             </p>
@@ -502,13 +630,18 @@ export default function Home() {
                 </h3>
 
                 <p className={`mt-5 text-sm leading-7 ${muted}`}>
-                  {featured.description || "Open the original report to read the complete story."}
+                  {featured.description ||
+                    "Open the original report to read the complete story."}
                 </p>
 
-                <div className={`mt-6 flex flex-wrap items-center gap-3 border-t pt-5 text-[10px] ${line}`}>
+                <div
+                  className={`mt-6 flex flex-wrap items-center gap-3 border-t pt-5 text-[10px] ${line}`}
+                >
                   <span className="font-bold">{featured.source}</span>
                   <span className={muted}>·</span>
-                  <span className={muted}>{formatDate(featured.publishedAt)}</span>
+                  <span className={muted}>
+                    {formatDate(featured.publishedAt)}
+                  </span>
                 </div>
 
                 <div className="mt-6 flex items-center justify-between gap-4">
@@ -521,7 +654,11 @@ export default function Home() {
                     READ FULL STORY ↗
                   </a>
 
-                  <button onClick={() => toggleSaved(featured.id)} className="text-sm font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => toggleSaved(featured.id)}
+                    className="text-sm font-semibold"
+                  >
                     {saved.includes(featured.id) ? "♥ Saved" : "♡ Save"}
                   </button>
                 </div>
@@ -534,8 +671,15 @@ export default function Home() {
         {secondaryStories.length > 0 && !loading && (
           <div className="mb-12">
             <div className="mb-6 flex items-center gap-4">
-              <h3 className="font-serif text-xl font-bold">More headlines</h3>
-              <div className={`h-px flex-1 ${dark ? "bg-white/20" : "bg-black/20"}`} />
+              <h3 className="font-serif text-xl font-bold">
+                More headlines
+              </h3>
+
+              <div
+                className={`h-px flex-1 ${
+                  dark ? "bg-white/20" : "bg-black/20"
+                }`}
+              />
             </div>
 
             <div className="grid gap-6 md:grid-cols-3">
@@ -554,12 +698,17 @@ export default function Home() {
                   </h3>
 
                   <p className={`mt-3 line-clamp-3 text-xs leading-6 ${muted}`}>
-                    {story.description || "Read the original publisher's report for more details."}
+                    {story.description ||
+                      "Read the original publisher's report for more details."}
                   </p>
 
-                  <div className={`mt-4 flex items-center justify-between border-t pt-3 text-[10px] ${line}`}>
+                  <div
+                    className={`mt-4 flex items-center justify-between border-t pt-3 text-[10px] ${line}`}
+                  >
                     <span className="font-bold">{story.source}</span>
+
                     <button
+                      type="button"
                       onClick={() => toggleSaved(story.id)}
                       aria-label="Save story"
                       className="text-lg"
@@ -586,13 +735,23 @@ export default function Home() {
         {remainingStories.length > 0 && !loading && (
           <div>
             <div className="mb-6 flex items-center gap-4">
-              <h3 className="font-serif text-2xl font-bold">Latest reporting</h3>
-              <div className={`h-px flex-1 ${dark ? "bg-white/20" : "bg-black/20"}`} />
+              <h3 className="font-serif text-2xl font-bold">
+                Latest reporting
+              </h3>
+
+              <div
+                className={`h-px flex-1 ${
+                  dark ? "bg-white/20" : "bg-black/20"
+                }`}
+              />
             </div>
 
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {remainingStories.map((story) => (
-                <article key={story.id} className={`flex min-w-0 flex-col border transition duration-300 hover:-translate-y-1 hover:shadow-xl ${card}`}>
+                <article
+                  key={story.id}
+                  className={`flex min-w-0 flex-col border transition duration-300 hover:-translate-y-1 hover:shadow-xl ${card}`}
+                >
                   <NewsImage story={story} />
 
                   <div className="flex flex-1 flex-col p-5">
@@ -605,13 +764,18 @@ export default function Home() {
                     </h3>
 
                     <p className={`mt-3 line-clamp-3 text-xs leading-6 ${muted}`}>
-                      {story.description || "Open the original report to read the complete story."}
+                      {story.description ||
+                        "Open the original report to read the complete story."}
                     </p>
 
-                    <div className={`mt-auto flex flex-wrap items-center gap-2 border-t pt-4 text-[10px] ${line}`}>
+                    <div
+                      className={`mt-auto flex flex-wrap items-center gap-2 border-t pt-4 text-[10px] ${line}`}
+                    >
                       <span className="font-bold">{story.source}</span>
                       <span className={muted}>·</span>
-                      <span className={muted}>{formatDate(story.publishedAt)}</span>
+                      <span className={muted}>
+                        {formatDate(story.publishedAt)}
+                      </span>
                     </div>
 
                     <div className="mt-4 flex items-center justify-between">
@@ -625,6 +789,7 @@ export default function Home() {
                       </a>
 
                       <button
+                        type="button"
                         onClick={() => toggleSaved(story.id)}
                         aria-label="Save story"
                         className="text-lg"
@@ -643,7 +808,9 @@ export default function Home() {
       {/* ABOUT */}
       <section
         id="about"
-        className={`border-y px-5 py-16 text-center ${line} ${dark ? "bg-[#201f1c]" : "bg-[#eeeae2]"}`}
+        className={`border-y px-5 py-16 text-center ${line} ${
+          dark ? "bg-[#201f1c]" : "bg-[#eeeae2]"
+        }`}
       >
         <div className="mx-auto max-w-3xl">
           <p className="text-[9px] font-black tracking-[0.3em] text-[#9b292e]">
@@ -666,7 +833,10 @@ export default function Home() {
       </section>
 
       {/* SOURCES */}
-      <section id="sources" className="mx-auto max-w-4xl px-5 py-14 text-center">
+      <section
+        id="sources"
+        className="mx-auto max-w-4xl px-5 py-14 text-center"
+      >
         <p className="text-[9px] font-black tracking-[0.3em] text-[#9b292e]">
           OUR NEWS SOURCES
         </p>
@@ -682,8 +852,16 @@ export default function Home() {
         </p>
 
         <div className="mt-7 flex flex-wrap justify-center gap-3">
-          {["THE HINDU", "THE INDIAN EXPRESS", "BBC NEWS", "THE GUARDIAN"].map((source) => (
-            <span key={source} className={`border px-4 py-3 text-[9px] font-bold tracking-[0.13em] ${line}`}>
+          {[
+            "THE HINDU",
+            "THE INDIAN EXPRESS",
+            "BBC NEWS",
+            "THE GUARDIAN",
+          ].map((source) => (
+            <span
+              key={source}
+              className={`border px-4 py-3 text-[9px] font-bold tracking-[0.13em] ${line}`}
+            >
               {source}
             </span>
           ))}
@@ -700,6 +878,7 @@ export default function Home() {
             height="48"
             className="h-11 w-11"
           />
+
           <h2 className="font-serif text-2xl font-black tracking-tight">
             THE DAILY EDIT<span className="text-[#d34b50]">.</span>
           </h2>
@@ -712,10 +891,24 @@ export default function Home() {
         <div className="mx-auto my-7 h-px max-w-xs bg-white/20" />
 
         <div className="flex flex-wrap justify-center gap-6 text-[10px] text-stone-300">
-          <a href="#about" className="hover:text-white">About</a>
-          <a href="/privacy" className="hover:text-white">Privacy Policy</a>
-          <a href="/terms" className="hover:text-white">Terms</a>
-          <a href="mailto:contact@thedailyedit.example" className="hover:text-white">Contact</a>
+          <a href="#about" className="hover:text-white">
+            About
+          </a>
+
+          <a href="/privacy" className="hover:text-white">
+            Privacy Policy
+          </a>
+
+          <a href="/terms" className="hover:text-white">
+            Terms
+          </a>
+
+          <a
+            href="mailto:contact@thedailyedit.example"
+            className="hover:text-white"
+          >
+            Contact
+          </a>
         </div>
 
         <p className="mt-8 text-[9px] text-stone-500">

@@ -1,8 +1,9 @@
 
 import { NextResponse } from "next/server";
+import { createClient } from "@/utils/supabase/server";
 
 export const runtime = "nodejs";
-export const revalidate = 300;
+export const dynamic = "force-dynamic";
 
 const FEEDS = [
   { name: "The Hindu", category: "India", url: "https://www.thehindu.com/news/national/feeder/default.rss" },
@@ -52,9 +53,11 @@ function cleanText(value: string): string {
 
 function tag(item: string, name: string): string {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
   const match = item.match(
     new RegExp(`<${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${escaped}\\s*>`, "i")
   );
+
   return match?.[1] ? cleanText(match[1]) : "";
 }
 
@@ -80,6 +83,7 @@ function extractImage(item: string): string {
 
       try {
         const parsed = new URL(value);
+
         if (parsed.protocol === "https:" || parsed.protocol === "http:") {
           return parsed.toString();
         }
@@ -159,12 +163,45 @@ export async function GET() {
     })
   );
 
-  const stories = results.flatMap((result) =>
+  const rssStories = results.flatMap((result) =>
     result.status === "fulfilled" ? result.value : []
   );
 
+  // Fetch articles published by writers and approved by admin.
+  let writerStories: Story[] = [];
+
+  try {
+    const supabase = await createClient();
+
+    const { data, error } = await supabase
+      .from("articles")
+      .select("id, title, excerpt, category, cover_image, created_at")
+      .eq("status", "published")
+      .order("created_at", { ascending: false })
+      .limit(30);
+
+    if (error) {
+      console.error("Published articles fetch error:", error.message);
+    } else {
+      writerStories = (data ?? []).map((article) => ({
+        id: `writer-${article.id}`,
+        title: article.title,
+        description: article.excerpt ?? "",
+        link: `/articles/${article.id}`,
+        source: "THE DAILY EDIT",
+        category: article.category ?? "India",
+        publishedAt: article.created_at,
+        image: article.cover_image ?? "",
+      }));
+    }
+  } catch (error) {
+    console.error("Supabase connection error:", error);
+  }
+
+  const allStories = [...writerStories, ...rssStories];
+
   const unique = Array.from(
-    new Map(stories.map((story) => [story.id, story])).values()
+    new Map(allStories.map((story) => [story.id, story])).values()
   ).sort(
     (a, b) =>
       (Date.parse(b.publishedAt) || 0) -
