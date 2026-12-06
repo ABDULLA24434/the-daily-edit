@@ -1,3 +1,4 @@
+
 import type { Metadata } from "next";
 import "./globals.css";
 
@@ -10,6 +11,9 @@ export const metadata: Metadata = {
     "Read the latest news, useful ideas and stories across technology, business, education, science and the world.",
   applicationName: "THE DAILY EDIT",
   keywords: ["news", "technology", "business", "education", "science", "world news"],
+  verification: {
+    google: "vOFFv6zYOunraGxaGTt3Kod42ETn6zpeSuImEKnd_iU",
+  },
   openGraph: {
     title: "THE DAILY EDIT",
     description: "News · Ideas · Knowledge",
