@@ -54,7 +54,7 @@ export default function NewArticlePage() {
 
       const slug = `${slugBase || "article"}-${Date.now()}`;
 
-      const { error: insertError } = await supabase
+      const { data: article, error: insertError } = await supabase
         .from("articles")
         .insert({
           author_id: user.id,
@@ -67,25 +67,53 @@ export default function NewArticlePage() {
           is_premium: isPremium,
           price: articlePrice,
           status,
-        });
+        })
+        .select("id")
+        .single();
 
       if (insertError) {
         throw insertError;
       }
 
-      setMessage(
-        status === "draft"
-          ? "Article saved as draft successfully!"
-          : "Article submitted successfully! It will be reviewed by our editorial team."
-      );
-
       if (status === "draft") {
+        setMessage("Article saved as draft successfully!");
         setTitle("");
         setExcerpt("");
         setContent("");
         setCoverImage("");
         setIsPremium(false);
+        return;
       }
+
+      // Send an email notification to the editor after submission.
+      let emailNotice = "";
+
+      try {
+        const emailResponse = await fetch("/api/notify-editor", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            articleId: article.id,
+          }),
+        });
+
+        if (!emailResponse.ok) {
+          const emailResult = await emailResponse.json().catch(() => null);
+          emailNotice =
+            emailResult?.error ||
+            "Email notification could not be sent. Please check the email settings.";
+        }
+      } catch {
+        emailNotice = "Email notification could not be sent. Please check the email settings.";
+      }
+
+      setMessage(
+        emailNotice
+          ? "Article submitted successfully! It is awaiting editorial review. However, the email notification failed: " + emailNotice
+          : "Article submitted successfully! It is awaiting editorial review. The editor has been notified by email."
+      );
     } catch (err) {
       setError(
         err instanceof Error
@@ -256,7 +284,7 @@ export default function NewArticlePage() {
               onClick={() => saveArticle("submitted")}
               className="rounded-lg bg-[#1c1b19] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
             >
-              {loading ? "Saving..." : "Submit for Review"}
+              {loading ? "Submitting..." : "Submit for Review"}
             </button>
           </div>
         </div>
