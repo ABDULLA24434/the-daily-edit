@@ -476,6 +476,10 @@ export default function Home() {
             TOP STORIES
           </a>
 
+          <a href="/articles" className="transition hover:text-[#9b292e]">
+            ARTICLES
+          </a>
+
           <a href="#about" className="transition hover:text-[#9b292e]">
             ABOUT
           </a>
