@@ -338,7 +338,6 @@ export default function Home() {
         }`}
       >
         <div className="mx-auto max-w-[1440px] px-4 py-3 md:px-10">
-          {/* Utility controls */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="mr-1 text-[9px] font-black tracking-[0.15em] text-[#9b292e]">
@@ -916,7 +915,7 @@ export default function Home() {
         <div className="mx-auto my-7 h-px max-w-xs bg-white/20" />
 
         <div className="flex flex-wrap justify-center gap-6 text-[10px] text-stone-300">
-          <a href="#about" className="hover:text-white">
+          <a href="/about" className="hover:text-white">
             About
           </a>
 
@@ -928,10 +927,7 @@ export default function Home() {
             Terms
           </a>
 
-          <a
-            href="mailto:contact@thedailyedit.example"
-            className="hover:text-white"
-          >
+          <a href="/contact" className="hover:text-white">
             Contact
           </a>
         </div>
